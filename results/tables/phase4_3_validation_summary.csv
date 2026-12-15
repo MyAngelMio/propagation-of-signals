@@ -1,0 +1,3 @@
+Scenario,FlightHeight_m,CleanSnapshots,MPCPerSnapshot,AllRowsClean,NoPotentialOutliers,AllSnapshotsHave15MPC,MaxMeanDopplerConsistencyError_Hz,MaxDopplerSpreadConsistencyError_Hz,MaxSnapshotSpectrumSumError,MaxSnapshotACFAtZeroError,NearBoundaryMPCCount_0p5Hz,AllFinite,ValidationPassed,DataOrigin
+Scenario I,25,83,15,1,1,1,4.9737991503207e-14,5.32907051820075e-15,6.66133814775094e-16,4.44089209850063e-16,1,1,1,measured_MPC_derived
+Scenario II,90,57,15,1,1,1,4.9737991503207e-14,4.88498130835069e-15,4.44089209850063e-16,4.44089209850063e-16,2,1,1,measured_MPC_derived

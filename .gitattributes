@@ -1,0 +1,6 @@
+# Preserve the original MATLAB exports and mixed Windows/Unix line endings.
+* -text
+*.mat binary
+*.fig binary
+*.png binary
+*.zip binary

@@ -1,0 +1,9 @@
+Scenario,Metric,OriginalMedian,OriginalIQR,GeneratedMedian,GeneratedIQR,OriginalCount,GeneratedCount,Unit,Definition
+Scenario I,Normalized envelope,1.05858931169063,0.250803861619039,1.09190435681955,0.293460765269741,83,1000,linear amplitude,Snapshot-level values; generated values are bootstrap draws
+Scenario I,RMS delay spread,0.119427275372724,0.0945169553647151,0.119131804577673,0.0932192586095502,83,1000,microseconds,Snapshot-level values; complete Snapshot reused
+Scenario I,Mean Doppler,51.0651130438958,1.90283809049819,51.0159746692635,1.97194307589402,83,1000,Hz,Power-weighted Snapshot metric; complete Snapshot reused
+Scenario I,Doppler spread,3.05900543431059,1.89975648499915,3.04053399552476,1.77738186004839,83,1000,Hz,Power-weighted Snapshot metric; complete Snapshot reused
+Scenario II,Normalized envelope,0.989049403538219,0.403681518239422,0.968940707467822,0.397338547219743,57,1000,linear amplitude,Snapshot-level values; generated values are bootstrap draws
+Scenario II,RMS delay spread,0.0465748211963489,0.040235184598751,0.0509118891741224,0.0393806622387056,57,1000,microseconds,Snapshot-level values; complete Snapshot reused
+Scenario II,Mean Doppler,-42.443941544875,6.64591429614272,-42.4896549508448,6.46802458564125,57,1000,Hz,Power-weighted Snapshot metric; complete Snapshot reused
+Scenario II,Doppler spread,1.62197046460363,1.25962182664185,1.65779195204419,1.26529101731772,57,1000,Hz,Power-weighted Snapshot metric; complete Snapshot reused

@@ -1,0 +1,3 @@
+Scenario,FlightHeight_m,FeatureRows,CleanMPCSnapshots,MPCPerSnapshot,AllRowsClean,NoPotentialOutliers,AllFinite,MaxPowerTransformError_dB,MaxResidualReconstructionError_dB,ValidationPassed
+Scenario I,25,83,83,15,1,1,1,0,0,1
+Scenario II,90,57,57,15,1,1,1,0,0,1

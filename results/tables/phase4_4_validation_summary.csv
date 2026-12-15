@@ -1,0 +1,3 @@
+Scenario,FlightHeight_m,CleanSnapshots,MPCPerSnapshot,AllRowsClean,NoPotentialOutliers,AllSnapshotsHave15MPC,MaxPDPPathPowerMismatch_linear,MaxPDPDelayMismatch_us,MaxMeanDelayConsistencyError_us,MaxRMSDelaySpreadConsistencyError_us,MaxCorrelationAtZeroError,AllCorrelationsFinite,UnresolvedBcCount,ValidationPassed,DataOrigin
+Scenario I,25,83,15,1,1,1,4.2351647362715e-21,5.32907051820075e-15,8.88178419700125e-15,1.08246744900953e-15,4.44089209850063e-16,1,81,1,PDP_derived_model_frequency_correlation
+Scenario II,90,57,15,1,1,1,4.76456032830544e-22,4.88498130835069e-15,7.54951656745106e-15,7.28583859910259e-16,4.44089209850063e-16,1,57,1,PDP_derived_model_frequency_correlation

@@ -1,0 +1,7 @@
+Scenario,FlightHeight_m,PowerDropThreshold_dB,FlaggedSnapshots
+Scenario I,25,15,1
+Scenario I,25,20,1
+Scenario I,25,25,1
+Scenario II,90,15,3
+Scenario II,90,20,3
+Scenario II,90,25,3

@@ -1,0 +1,6 @@
+# The full CSV is tracked as a lossless ZIP beside this extracted file.
+/results/tables/phase4_4_snapshot_frequency_correlation.csv
+# Restore the large Phase 4.4 MAT file before running Phase 5.
+/data/processed/phase4_4_frequency_correlation_coherence_bandwidth.mat
+/data/processed/phase4_4_frequency_correlation_coherence_bandwidth.zip
+/results/tables/phase4_3_snapshot_model_acf.csv

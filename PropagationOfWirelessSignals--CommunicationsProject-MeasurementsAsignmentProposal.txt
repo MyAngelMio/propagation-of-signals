@@ -1,0 +1,11 @@
+I propose to assign the following two flights to each group (see the explanation of the notation in the sample code):
+
+Group 1: Scn. I ( 75m) and Scn. II ( 45m)
+Group 2: Scn. I ( 60m) and Scn. II ( 15m)
+Group 3: Scn. I (105m) and Scn. II ( 35m)
+Group 4: Scn. I ( 35m) and Scn. II ( 75m)
+Group 5: Scn. I ( 25m) and Scn. II ( 90m)
+Group 6: Scn. I ( 45m) and Scn. II ( 60m)
+Group 7: Scn. I ( 90m) and Scn. II (105m)
+Group 8: Scn. I (105m) and Scn. II ( 25m)
+Group 9: Scn. I ( 45m) and Scn. II ( 15m)

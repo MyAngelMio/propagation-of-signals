@@ -1,0 +1,3 @@
+Scenario,FlightHeight_m,NumSnapshots,MPCPerSnapshot,SnapshotsWithAllMPCsValid,ValidationPassed,MeanDelayInSourceRange,PotentialOutlierCount,MaxPowerFormulaError,MaxMeanDelayFormulaError_us,MaxRMSFormulaError_us,Errors,Warnings
+Scenario I,25,84,15,84,1,1,1,0,0,0,,1 potential isolated low-power Snapshot(s) flagged for review; none was deleted.
+Scenario II,90,60,15,60,1,1,3,0,0,0,,3 potential isolated low-power Snapshot(s) flagged for review; none was deleted.

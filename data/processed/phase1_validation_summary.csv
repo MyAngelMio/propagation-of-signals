@@ -1,0 +1,3 @@
+Scenario,SourceFile,MPCPerSnapshot,Snapshots,TotalRecords,ValidationPassed
+Scenario I - 25 m,data\raw\Scenario_I\Omnidir_ScnI_freq2500_height25m_pindv0.mat,15,84,1260,1
+Scenario II - 90 m,data\raw\Scenario_II\Omnidir_ScnII_freq2500_height90m_pindv0.mat,15,60,900,1
