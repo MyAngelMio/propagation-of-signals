@@ -1,5 +1,7 @@
 # Phase 2：Per-Snapshot Channel Characterization
 
+> [审查 01 补充](issue_01_delay_reference.md)　Mean Delay 按文件零点报告，不用于测距。同一 Snapshot 各径若共享时间偏移，均值随之平移，RMS 时延扩展不变。逐径偏差尚不能排除。
+
 运行环境：MATLAB R2026b  
 数据范围：Group 5，Scenario I（25 m）和 Scenario II（90 m），2.5 GHz，全向天线
 
@@ -60,21 +62,21 @@ RMS 时延扩展为
 | Scenario I | 25 m | 84 | 15 | 84 | 通过 |
 | Scenario II | 90 m | 60 | 15 | 60 | 通过 |
 
-### Scenario I（25 m）
+### Scenario I（25 m） · 全量 84 行
 
 | 指标 | 最小值 | 中位数 | 最大值 |
 |---|---:|---:|---:|
-| Total multipath power (dB) | -109.412 dB | -78.527 dB | -56.387 dB |
-| Mean delay | 0.188 us | 1.134 us | 3.577 us |
-| RMS delay spread | 0.026 us | 0.120 us | 1.432 us |
+| Total multipath power (dB) | -109.412 dB | -78.55360 dB | -56.387 dB |
+| Mean delay | 0.188 us | 1.12194 us | 3.577 us |
+| RMS delay spread | 0.026 us | 0.11983 us | 1.432 us |
 
-### Scenario II（90 m）
+### Scenario II（90 m） · 全量 60 行
 
 | 指标 | 最小值 | 中位数 | 最大值 |
 |---|---:|---:|---:|
-| Total multipath power (dB) | -105.927 dB | -69.308 dB | -61.353 dB |
-| Mean delay | 0.190 us | 0.646 us | 1.742 us |
-| RMS delay spread | 0.012 us | 0.052 us | 1.174 us |
+| Total multipath power (dB) | -105.927 dB | -69.38939 dB | -61.353 dB |
+| Mean delay | 0.190 us | 0.63327 us | 1.742 us |
+| RMS delay spread | 0.012 us | 0.05091 us | 1.174 us |
 
 这里的 dB 是由相对信道系数的线性总功率计算得到的相对表示，不是经过绝对功率校准的接收功率，也不是路径损耗。
 
@@ -83,8 +85,8 @@ RMS 时延扩展为
 - 两个场景的总多径功率随距离总体呈下降趋势，但存在明显起伏。该起伏与多径叠加、遮挡和局部深衰落相符，因此不应在本阶段用单调曲线替代原始 Snapshot 特征。
 - Scenario I 的平均时延和 RMS 时延扩展总体分布更宽；其最大平均时延为 3.577 us，最大 RMS 时延扩展为 1.432 us。
 - Scenario II 的中位平均时延和中位 RMS 时延扩展较小，但仍有少数 Snapshot 出现较大的时延扩展，说明不能只用中位数代表所有位置。
-- 图中的尖峰已被正式标记为“需要复核的孤立低功率 Snapshot”，而不是被忽略：Scenario I 标记 1 个，Scenario II 标记 3 个。它们相对于前后相邻 Snapshot 的总功率下降分别约为 28.382 dB、35.262 dB、36.694 dB 和 31.488 dB；对应的平均时延和 RMS 时延扩展也出现同步跳变。
-- 这些点的 15 条 MPC 仍然是有限值，且 `alpha–tau` 配对和 Snapshot 分组均正确。以 Scenario II Snapshot 16 为例，一个约 `0.341 us` 的 MPC 占该 Snapshot 总功率约 77.1%，而总功率本身比相邻位置低约 35 dB；因此加权平均对剩余路径的相对权重非常敏感。当前证据支持“孤立功率骤降导致的派生特征异常/待复核点”，但仅凭当前文件不能断言是测量故障还是实际深衰落。
+- 图中的尖峰已被正式标记为“教授已确认的低功率异常 Snapshot”，而不是被忽略：Scenario I 标记 1 个，Scenario II 标记 3 个。它们相对于前后相邻 Snapshot 的总功率下降分别约为 28.382 dB、35.262 dB、36.694 dB 和 31.488 dB；对应的平均时延和 RMS 时延扩展也出现同步跳变。
+- 这些点的 15 条 MPC 仍然是有限值，且 `alpha–tau` 配对和 Snapshot 分组均正确。以 Scenario II Snapshot 16 为例，一个约 `0.341 us` 的 MPC 占该 Snapshot 总功率约 77.1%，而总功率本身比相邻位置低约 35 dB；因此加权平均对剩余路径的相对权重非常敏感。教授已确认四行属于异常事件，不用于解释正常深衰落。低信噪比仍为疑似原因，缺少噪声底证据。
 - 这些点仍保留在完整特征表和 excluded dataset 中，并不进行插值或数值替换；从本次正式决定开始，clean dataset 和默认主图排除这 4 个 Snapshot，对照图仍保留全部 Snapshot 并用红圈高亮。
 - 两个场景的 dB 中位数不能直接解释为“25 m 场景比 90 m 场景接收功率更弱或更强”，因为此处没有绝对校准，且两个场景的空间几何和测量条件可能不同。
 
@@ -98,7 +100,7 @@ RMS 时延扩展为
 4. 使用独立的逐 Snapshot 标量循环重新计算三条公式。两个场景的最大功率公式误差、最大平均时延误差和最大 RMS 公式误差均为 0（在 MATLAB 双精度输出精度内）。
 5. 没有发现需要通过阈值删除或修复的源数据项。
 
-此外，异常审查使用了相邻原始 Snapshot 的总功率比较：当前复核标记为相邻功率均值低于当前点 20 dB 以上。敏感性检查结果如下：
+按原始编号，候选条件为前后两行总功率的 dB 算术平均减去当前行总功率 dB **严格大于 20 dB**。首尾无双侧邻居，不做此筛查。候选与批准名单分别维护，若不一致则暂停发布，等待复核。敏感性检查如下：
 
 | 复核阈值 | Scenario I 标记数 | Scenario II 标记数 |
 |---:|---:|---:|

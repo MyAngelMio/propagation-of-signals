@@ -16,7 +16,9 @@ cleanTable = readtable(cleanFile);
 cleanMPCFile = fullfile(projectRoot, 'data', 'processed', ...
     'phase2_clean_mpc_data.mat');
 loaded = load(cleanMPCFile, 'cleanMPCData');
-cleanMPCData = loaded.cleanMPCData;
+assert(numel(loaded.cleanMPCData)==2 && height(cleanTable)==140,'Invalid clean population.');
+cleanMPCData = {matchScenarioMPC(loaded.cleanMPCData,cleanTable,"Scenario I"); ...
+    matchScenarioMPC(loaded.cleanMPCData,cleanTable,"Scenario II")};
 
 if any(~cleanTable.IncludedInCleanDataset)
     error('loadPhase2CleanDataset:InvalidStatus', ...

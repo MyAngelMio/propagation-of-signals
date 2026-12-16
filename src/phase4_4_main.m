@@ -125,22 +125,25 @@ savefig(fig, string(outputStem) + '.fig');
 close(fig);
 
 for k = 1:numel(results)
-    fig = figure('Visible', 'off', 'Color', 'w');
+    fig = figure('Visible', 'off', 'Color', 'w', 'Position',[100 100 880 460]);
     T = results{k}.sceneTable;
     plot(T.DeltaF_MHz, T.MagnitudeOfMeanComplexCorrelation, ...
         'LineWidth', 1.6, 'DisplayName', '|mean ρ|');
     hold on;
     plot(T.DeltaF_MHz, T.MeanSnapshotMagnitude, '--', ...
         'LineWidth', 1.2, 'DisplayName', 'mean |rho_i|');
+    plot(T.DeltaF_MHz,abs(results{k}.representativeCorrelation), ...
+        'Color',[0.12 0.55 0.38],'LineWidth',1.3,'Tag','Representative', ...
+        'DisplayName',sprintf('Snapshot #%d (nearest median RMS delay spread)', ...
+            results{k}.representativeSnapshotIndex));
     yline(parameters.correlationThreshold, 'k:', '0.5 threshold', ...
-        'LineWidth', 1.2);
-    xline(results{k}.summaryTable.CorrelationBc50_Median_MHz, 'r--', ...
-        'Median B_c', 'LineWidth', 1.2);
+        'LineWidth', 1.2,'HandleVisibility','off');
+    ylim([0 1.05]);
     grid on;
     xlabel('Δf (MHz)');
     ylabel('Frequency correlation magnitude');
-    title(string(results{k}.scenario) + ' - typical and equal-Snapshot correlation');
-    legend('Location', 'best');
+    title(string(results{k}.scenario) + ' - model frequency correlation');
+    legend('Location', 'southoutside','NumColumns',2);
     stem = lower(strrep(results{k}.scenario, ' ', '_')) + "__" + ...
         string(results{k}.height_m) + "_m_frequency_correlation";
     outputStem = fullfile(figureRoot, stem);
@@ -151,39 +154,35 @@ end
 end
 
 function makeBandwidthDistributionFigure(results, figureRoot)
-allValues = [];
-for k = 1:numel(results)
-    x = results{k}.snapshotTable.CorrelationBc50_MHz;
-    allValues = [allValues; x(isfinite(x))]; %#ok<AGROW>
-end
-if isempty(allValues)
-    return;
-end
-minValue = min(allValues);
-maxValue = max(allValues);
-if minValue == maxValue
-    edges = linspace(max(0, minValue - 1), maxValue + 1, 12);
-else
-    edges = logspace(log10(minValue), log10(maxValue), 14);
-end
-fig = figure('Visible', 'off', 'Color', 'w');
+% Show individual crossings; two resolved observations do not support a PDF.
+fig = figure('Visible','off','Color','w','Position',[100 100 880 365]);
 hold on;
-colors = [0.0000, 0.4470, 0.7410; 0.8500, 0.3250, 0.0980];
+limit = max(results{1}.frequencyGrid_Hz)/1e6;
+labels = strings(numel(results),1);
 for k = 1:numel(results)
-    x = results{k}.snapshotTable.CorrelationBc50_MHz;
-    x = x(isfinite(x));
-    histogram(x, edges, 'Normalization', 'pdf', 'DisplayStyle', 'stairs', ...
-        'LineWidth', 1.6, 'EdgeColor', colors(k, :), ...
-        'DisplayName', results{k}.scenario);
+    T = results{k}.snapshotTable;
+    keep = isfinite(T.CorrelationBc50_MHz);
+    labels(k) = sprintf('%s   |   %d/%d unresolved',results{k}.scenario,nnz(~keep),height(T));
+    if ~any(keep)
+        text(limit/2,k,'No threshold crossing in the search range', ...
+            'HorizontalAlignment','center','BackgroundColor','w','Color',[.32 .36 .42]);
+        continue
+    end
+    x = T.CorrelationBc50_MHz(keep);
+    scatter(x,k*ones(size(x)),75,[0 .38 .65],'filled','Tag','ResolvedBc50');
+    ids = T.SnapshotIndex(keep);
+    for j = 1:numel(x)
+        align = 'left';
+        if x(j)>limit/2, align = 'right'; end
+        text(x(j),k-0.18,sprintf('#%d   %.4f MHz',ids(j),x(j)), ...
+            'HorizontalAlignment',align,'FontWeight','bold','Color',[0 .27 .49]);
+    end
 end
-if minValue > 0 && minValue ~= maxValue
-    set(gca, 'XScale', 'log');
-end
+set(gca,'YDir','reverse','YTick',1:numel(results),'YTickLabel',labels, ...
+    'YLim',[.5 numel(results)+.5],'XLim',[0 limit],'FontSize',11);
 grid on;
-xlabel('Snapshot Coherence Bandwidth B_c (MHz), |rho| <= 0.5');
-ylabel('Density');
-title('Phase 4.4 - Snapshot Coherence Bandwidth distribution');
-legend('Location', 'best');
+xlabel('First frequency separation with |\rho| \leq 0.5 (MHz)');
+title('Snapshot coherence bandwidth: resolved crossings only');
 outputStem = fullfile(figureRoot, 'coherence_bandwidth_distribution');
 exportgraphics(fig, string(outputStem) + '.png', 'Resolution', 200);
 savefig(fig, string(outputStem) + '.fig');
@@ -197,13 +196,15 @@ colors = [0.0000, 0.4470, 0.7410; 0.8500, 0.3250, 0.0980];
 for k = 1:numel(results)
     T = results{k}.snapshotTable;
     keep = isfinite(T.CorrelationBc50_MHz);
+    if ~any(keep), continue; end
     scatter(T.RMSDelaySpread_us(keep), T.CorrelationBc50_MHz(keep), 24, ...
-        colors(k, :), 'filled', 'DisplayName', results{k}.scenario);
+        colors(k, :), 'filled', 'DisplayName', sprintf('%s (%d/%d resolved)', ...
+        results{k}.scenario,nnz(keep),height(T)));
 end
 xPositive = logspace(-2, 0, 200);
 yRule = parameters.ruleOfThumb_k ./ xPositive;
 plot(xPositive, yRule, 'k--', 'LineWidth', 1.2, ...
-    'DisplayName', 'k/sigma_tau rule, k=0.2');
+    'DisplayName', 'Approximation: 0.2/\sigma_{\tau}');
 set(gca, 'XScale', 'log', 'YScale', 'log');
 grid on;
 xlabel('RMS delay spread σ_τ (μs)');

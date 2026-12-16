@@ -1,5 +1,7 @@
 # Phase 5.2：测量驱动的确定性信道重建规范
 
+> [审查 01 补充](report/issue_01_delay_reference.md)　channel 和 diagnostics 均返回 delayReference。绝对零点未确认。同一 Snapshot 全部路径若平移 Δ 秒，H 乘以 exp(−j2πfΔ)，包络不变。不要按跨 Snapshot 绝对相位解释。
+
 ## 1. 阶段范围
 
 Phase 5.2 使用 Phase 5.1 的 clean MPC 接口，对一个指定 clean Snapshot 的 15 条 MPC 进行确定性重建。

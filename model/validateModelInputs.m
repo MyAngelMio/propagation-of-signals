@@ -19,10 +19,18 @@ warnings = strings(0, 1);
 checks = struct();
 checks.scenarioCount = numel(dataList);
 checks.scenarioResults = cell(numel(dataList), 1);
+seen = strings(0,1);
 
-if ~isfield(parameters, 'scenarios') || ~isstruct(parameters.scenarios)
+if ~isfield(parameters, 'scenarios') || ~isstruct(parameters.scenarios) || ...
+        ~isfield(parameters.scenarios,'scenarioId')
     errors(end + 1) = "parameters.scenarios is missing or invalid."; %#ok<AGROW>
+    parameters.scenarios = struct([]);
 else
+    ids = string({parameters.scenarios.scenarioId});
+    if ~isfield(parameters,'scenarioIds') || ~isequal(sort(ids(:)),["Scenario I";"Scenario II"]) || ...
+            ~isequal(string(parameters.scenarioIds(:)),ids(:))
+        errors(end+1,1) = "Parameter scenario IDs must be unique and match scenarioIds.";
+    end
     if numel(parameters.scenarios) ~= numel(dataList)
         errors(end + 1) = "Number of data scenarios does not match number of parameter scenarios."; %#ok<AGROW>
     end
@@ -31,15 +39,15 @@ end
 for k = 1:numel(dataList)
     data = dataList{k};
     localErrors = strings(0, 1);
-    if ~isstruct(data)
+    if ~isstruct(data) || ~isscalar(data)
         localErrors(end + 1) = "Scenario data is not a struct."; %#ok<AGROW>
         checks.scenarioResults{k} = makeLocalResult(false, localErrors);
-        errors = [errors; localErrors]; %#ok<AGROW>
+        errors = [errors(:); localErrors(:)]; %#ok<AGROW>
         continue;
     end
 
     required = {'scenarioId', 'numSnapshots', 'numMPC', 'snapshotIndex', ...
-        'distance_m', 'time_s', 'alpha', 'tau_us', 'tau_s', 'nu_Hz'};
+        'distance_m', 'time_s', 'alpha', 'tau_us', 'tau_s', 'nu_Hz','featureRows'};
     for j = 1:numel(required)
         if ~isfield(data, required{j})
             localErrors(end + 1) = "Missing data field: " + required{j}; %#ok<AGROW>
@@ -47,10 +55,15 @@ for k = 1:numel(dataList)
     end
     if ~isempty(localErrors)
         checks.scenarioResults{k} = makeLocalResult(false, localErrors);
-        errors = [errors; localErrors]; %#ok<AGROW>
+        errors = [errors(:); localErrors(:)]; %#ok<AGROW>
         continue;
     end
 
+    if ~isscalar(string(data.scenarioId)) || ismissing(string(data.scenarioId))
+        errors(end+1,1) = "Invalid data scenario ID.";
+        continue
+    end
+    seen(end+1,1) = string(data.scenarioId);
     I = double(data.numSnapshots);
     N = double(data.numMPC);
     if ~isscalar(I) || I ~= floor(I) || I < 1
@@ -69,6 +82,14 @@ for k = 1:numel(dataList)
     end
     if ~isnumeric(data.snapshotIndex) || ~isequal(size(data.snapshotIndex), [I 1])
         localErrors(end + 1) = "snapshotIndex must be a [numSnapshots x 1] vector."; %#ok<AGROW>
+    elseif ~isreal(data.snapshotIndex) || any(~isfinite(data.snapshotIndex) | ...
+            data.snapshotIndex<1 | data.snapshotIndex~=fix(data.snapshotIndex))
+        localErrors(end+1) = "snapshotIndex must contain finite positive integers.";
+    elseif ~istable(data.featureRows) || ~all(ismember({'Scenario','SnapshotIndex'}, ...
+            data.featureRows.Properties.VariableNames)) || ...
+            ~isequal(data.snapshotIndex,data.featureRows.SnapshotIndex) || ...
+            ~all(string(data.featureRows.Scenario)==string(data.scenarioId))
+        localErrors(end+1) = "snapshotIndex or scenario does not match featureRows.";
     end
 
     if isempty(localErrors)
@@ -120,7 +141,20 @@ for k = 1:numel(dataList)
                 if ~isfinite(p.envelope.ricianK) || p.envelope.ricianK <= 0
                     localErrors(end + 1) = "Rician K-factor must be finite and positive."; %#ok<AGROW>
                 end
-                if ~isfinite(p.largeScale.referenceDistance_m) || p.largeScale.referenceDistance_m <= 0
+                valid = @(v) isnumeric(v) && isscalar(v) && isreal(v) && isfinite(v);
+                if ~valid(p.largeScale.slope_dB_per_decade) || p.largeScale.slope_dB_per_decade<=0
+                    localErrors(end+1) = "Invalid large-scale slope.";
+                end
+                if ~valid(p.largeScale.interceptEffectiveLoss_dB)
+                    localErrors(end+1) = "Invalid large-scale intercept.";
+                end
+                limits = p.distanceRange_m;
+                if ~isnumeric(limits) || ~isreal(limits) || ~isequal(size(limits),[1 2]) || ...
+                        any(~isfinite(limits)) || limits(1)<=0 || limits(2)<=limits(1) || ...
+                        (isempty(localErrors) && any(abs(limits-[min(data.distance_m(:)) max(data.distance_m(:))])>1e-9))
+                    localErrors(end+1) = "Invalid scenario distance range.";
+                end
+                if ~valid(p.largeScale.referenceDistance_m) || p.largeScale.referenceDistance_m <= 0
                     localErrors(end + 1) = "Large-scale reference distance must be finite and positive."; %#ok<AGROW>
                 end
             end
@@ -137,8 +171,11 @@ for k = 1:numel(dataList)
     checks.scenarioResults{k}.maxTimeSpread_s = max(snapshotTimeSpread, [], 'all');
     checks.scenarioResults{k}.parameterRecordMatched = parameterMatch;
     if ~localOk
-        errors = [errors; localErrors]; %#ok<AGROW>
+        errors = [errors(:); localErrors(:)]; %#ok<AGROW>
     end
+end
+if ~isequal(sort(seen),["Scenario I";"Scenario II"])
+    errors(end+1,1) = "Data scenario IDs must contain each scenario exactly once.";
 end
 
 validation = struct();

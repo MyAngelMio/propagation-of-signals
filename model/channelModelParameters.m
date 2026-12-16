@@ -156,6 +156,7 @@ end
 
 parameters = struct();
 parameters.schemaVersion = "phase5.1";
+parameters.delayReference = delayReferencePolicy();
 parameters.createdBy = "channelModelParameters";
 parameters.scenarioIds = scenarioIds;
 parameters.scenarios = scenarios;

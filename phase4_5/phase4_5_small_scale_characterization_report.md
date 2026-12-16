@@ -20,16 +20,20 @@
 | RMS Delay Spread | 0.11943（0.06276–0.15646） | 0.04657（0.03295–0.07223） | μs | 中位数（Q1–Q3） | 实测 MPC 派生 |
 | Mean Delay | 1.11028（0.64602–1.56874） | 0.62017（0.33876–0.89590） | μs | 中位数（Q1–Q3） | 实测 MPC 派生 |
 | Snapshot 等权平均 Doppler Mean | 49.1458 | -38.7313 | Hz | Snapshot 等权平均 | 实测 MPC 派生 |
-| Snapshot 内 Doppler Spread | 3.5083（2.3915–4.2612） | 1.9557（1.2028–2.4519） | Hz | Snapshot 等权平均（中位数和 IQR） | 实测 MPC 派生 |
+| Snapshot Doppler Mean 中位数 | 51.0651（50.0174–51.8752） | −42.4439（−43.6674–−37.3193） | Hz | 中位数（Q1–Q3） | 实测 MPC 派生 |
+| Snapshot 内 Doppler Spread 均值 | 3.5083 | 1.9557 | Hz | 各行 RMS 算术平均 | 实测 MPC 派生 |
+| Snapshot 内 Doppler Spread 中位数 | 3.0590（2.3915–4.2612） | 1.6220（1.2028–2.4519） | Hz | 中位数（Q1–Q3） | 实测 MPC 派生 |
 | 全 MPC 功率加权 Doppler Spread | 4.0608 | 10.0486 | Hz | 全部 MPC 统一功率加权 | 实测 MPC 派生 |
 | 模型化 ACF 模值（5 ms） | 0.9722 | 0.9685 | - | Snapshot 等权平均 ACF | MPC 参数模型推导 |
 | 模型化 ACF 模值（10 ms） | 0.9160 | 0.8865 | - | Snapshot 等权平均 ACF | MPC 参数模型推导 |
 | 模型化 ACF 模值（20 ms） | 0.8484 | 0.6822 | - | Snapshot 等权平均 ACF | MPC 参数模型推导 |
 | 近似 Coherence Bandwidth | 1.67466（1.27839–3.18695） | 4.29417（2.76902–6.07063） | MHz | `0.2/σ_τ` 的中位数（Q1–Q3） | 理论近似 |
-| 严格 Bc50 解析数 | 2/83 | 0/57 | Snapshot | 首次 `|ρ(Δf)|≤0.5`，0–50 MHz | MPC-PDP 模型推导 |
+| 严格 Bc50 解析数 | 2/83 | 0/57 | Snapshot | 首次 `abs(ρ(Δf))≤0.5`，0–50 MHz | MPC-PDP 模型推导 |
 | Coherence Time | 未估计 | 未估计 | s | 当前无唯一操作性 ACF 阈值 | 待定 |
 
 完整参数表见 `tables/phase4_5_small_scale_parameter_summary.csv`，机器可读的场景对比见 `tables/phase4_5_scenario_comparison.csv`。
+
+逐行统计分别提供 Mean、Median、Q1、Q3、IQR。升序排列后在位置 1+(N−1)p 线性插值，IQR = Q3−Q1，括号内给出两端点。严格带宽仅统计已解析子集，空集不填值。分布标签从 [Phase 4.2 审核记录](../src/envelope_review.csv) 读取，若全样本的 AIC、BIC、KS 或自助法结果与审核依据冲突，程序中止，需重新审查。
 
 ## 3. 衰落幅度分布
 
@@ -54,11 +58,11 @@ Scenario I 的 Doppler 能量主要集中在正频率约 `+50 Hz` 附近，Scena
 需要严格区分两种 Doppler Spread：
 
 1. Snapshot 内部 RMS Spread 的等权平均为 Scenario I `3.5083 Hz`、Scenario II `1.9557 Hz`。这描述典型 Snapshot 内部的局部多径 Doppler 展宽。
-2. 将所有 MPC 统一按功率汇总后的全局 Spread 为 Scenario I `4.0608 Hz`、Scenario II `10.0486 Hz`。它更容易受到少数高功率 Snapshot 或较宽 Doppler 结构的影响。
+2. 全功率混合谱 RMS 为 I 4.0608、II 10.0486 Hz，位置间中心变化占方差的 34.54% 和 95.34%。等权混合谱 RMS 为 7.9530、8.1716 Hz。
 
 因此，不能把 Scenario II 较大的全局 Spread 直接解释为其每个局部 Snapshot 的多径 Doppler 展宽更大。按 Snapshot 内部统计，Scenario II 反而具有更小的典型局部 Spread。
 
-Phase 4.3 的 ACF 是由 MPC Doppler 参数在非相关散射假设下推导的模型化 ACF，不是由连续时间复信道序列直接估计的经验 ACF。Scenario I 在 10 ms 和 20 ms 的 ACF 模值分别约为 `0.9160` 和 `0.8484`，Scenario II 分别约为 `0.8865` 和 `0.6822`。这与 Scenario II 全局 Doppler 结构更宽、模型化相关性下降更快的现象一致，但不能替代连续时间实测验证。
+Phase 4.3 按非相关散射假设推导模型 ACF。20 ms 时，等权复平均模为 I 0.8484、II 0.6822，逐行取模再平均为 0.9787、0.9929。位置间中心频移不同可造成复平均抵消，不能用全功率谱宽解释等权复平均，也不能认定 II 局部衰落更快。这些不是连续时间实测结果。
 
 ## 6. Coherence Time 状态
 

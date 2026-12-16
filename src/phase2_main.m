@@ -1,10 +1,11 @@
-function phase2_main()
+function results = phase2_main(validateOnly)
 %PHASE2_MAIN Run Phase 2 and create all, clean, and excluded datasets.
 %
 % Original MAT files and Phase 1 outputs are never modified. The complete
 % feature table is retained, while clean tables and exclusion records are
 % generated for downstream statistical modeling.
 
+if nargin==0, validateOnly=false; end
 srcRoot = fileparts(mfilename('fullpath'));
 projectRoot = fileparts(srcRoot);
 processedRoot = fullfile(projectRoot, 'data', 'processed');
@@ -49,13 +50,10 @@ for k = 1:numel(configs)
     excludedTable = featureTable(~featureTable.IncludedInCleanDataset, :);
     cleanMPCData{k} = subsetSnapshotData(phase1.data, featureTable.IncludedInCleanDataset);
     excludedMPCData{k} = subsetSnapshotData(phase1.data, ~featureTable.IncludedInCleanDataset);
-
-    stem = lower(strrep(configs(k).scenario, ' ', '_')) + ...
-        "__" + string(configs(k).height_m) + "_m";
-    perScenarioFile = fullfile(processedRoot, "phase2_features_" + stem + ".mat");
-    save(perScenarioFile, 'features', 'featureTable', 'cleanTable', ...
-        'excludedTable', 'cleanMPCData', 'excludedMPCData', ...
-        'phase2Validation', '-v7');
+    cleanMPCData{k}.scenarioId = configs(k).scenario;
+    cleanMPCData{k}.flightHeight_m = configs(k).height_m;
+    excludedMPCData{k}.scenarioId = configs(k).scenario;
+    excludedMPCData{k}.flightHeight_m = configs(k).height_m;
 
     scenarioResults{k} = struct( ...
         'scenario', configs(k).scenario, ...
@@ -67,12 +65,32 @@ for k = 1:numel(configs)
         'cleanMPCData', cleanMPCData{k}, ...
         'excludedMPCData', excludedMPCData{k}, ...
         'validation', phase2Validation, ...
-        'outputFile', perScenarioFile);
+        'outputFile', "");
     featureTables{k} = featureTable;
     cleanTables{k} = cleanTable;
     excludedTables{k} = excludedTable;
     validationRows{k} = makeValidationRow(configs(k), features, phase2Validation);
     comparisonRows{k} = makeComparisonRows(configs(k), featureTable, cleanTable);
+end
+
+% Fail before publishing either scenario, including figures.
+checkPhase2Release(scenarioResults,projectRoot);
+if nargout, results=scenarioResults; end
+if validateOnly, return; end
+for k = 1:numel(configs)
+    features = scenarioResults{k}.features;
+    phase2Validation = scenarioResults{k}.validation;
+    featureTable = featureTables{k};
+    cleanTable = cleanTables{k};
+    excludedTable = excludedTables{k};
+    stem = lower(strrep(configs(k).scenario, ' ', '_')) + ...
+        "__" + string(configs(k).height_m) + "_m";
+    perScenarioFile = fullfile(processedRoot, "phase2_features_" + stem + ".mat");
+    scenarioResults{k}.outputFile = perScenarioFile;
+    save(perScenarioFile, 'features', 'featureTable', 'cleanTable', ...
+        'excludedTable', 'phase2Validation', '-v7');
+    localRows = struct('cleanMPCData',cleanMPCData{k},'excludedMPCData',excludedMPCData{k});
+    save(perScenarioFile,'-struct','localRows','-append');
 
     % Main figures: clean dataset only.
     makeDistancePlots(cleanTable, configs(k).scenario, figureRoot, false);
@@ -128,7 +146,7 @@ writetable(cleanFeatureTable, fullfile(tableRoot, 'phase2_snapshot_features_clea
 writetable(excludedFeatureTable, fullfile(tableRoot, 'phase2_snapshot_features_excluded.csv'));
 writetable(validationSummary, fullfile(tableRoot, 'phase2_validation_summary.csv'));
 writetable(comparisonSummary, fullfile(tableRoot, 'phase2_all_vs_clean_summary.csv'));
-writetable(excludedFeatureTable, fullfile(tableRoot, 'phase2_potential_outliers.csv'));
+writetable(featureTable(featureTable.PotentialOutlier,:), fullfile(tableRoot, 'phase2_potential_outliers.csv'));
 writetable(outlierSensitivity, fullfile(tableRoot, 'phase2_outlier_sensitivity.csv'));
 
 fprintf('Complete table: %d rows; clean table: %d rows; excluded table: %d rows\n', ...

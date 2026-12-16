@@ -35,27 +35,8 @@ if isempty(scenarioRows)
 end
 scenarioRows = sortrows(scenarioRows, 'SnapshotIndex');
 
-% Identify the corresponding MPC cell by both row count and Snapshot IDs.
-% This avoids silently relying on cell order.
-candidates = zeros(0, 1);
-for k = 1:numel(mpcLoaded.cleanMPCData)
-    candidate = mpcLoaded.cleanMPCData{k};
-    if ~isstruct(candidate) || ~isfield(candidate, 'originalSnapshotIndex')
-        continue;
-    end
-    if candidate.numSnapshots ~= height(scenarioRows)
-        continue;
-    end
-    if isequal(double(candidate.originalSnapshotIndex(:)), double(scenarioRows.SnapshotIndex(:)))
-        candidates(end + 1, 1) = k; %#ok<AGROW>
-    end
-end
-if numel(candidates) ~= 1
-    error('loadCleanMPCData:AmbiguousScenarioCell', ...
-        'Could not uniquely match %s to cleanMPCData by Snapshot IDs.', scenarioId);
-end
-
-raw = mpcLoaded.cleanMPCData{candidates};
+addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))),'src'));
+raw = matchScenarioMPC(mpcLoaded.cleanMPCData,scenarioRows,scenarioId);
 required = {'numSnapshots', 'numMPC', 'distance_m', 'time_s', 'alpha', ...
     'delay_us', 'doppler_Hz', 'originalSnapshotIndex'};
 for k = 1:numel(required)
@@ -67,6 +48,7 @@ end
 
 data = struct();
 data.schemaVersion = "phase5.1";
+data.delayReference = delayReferencePolicy();
 data.scenarioId = scenarioId;
 data.numSnapshots = double(raw.numSnapshots);
 data.numMPC = double(raw.numMPC);

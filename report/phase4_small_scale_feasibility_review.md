@@ -80,7 +80,7 @@ e^{j2\pi\nu_{i,l}u}
 \delta(\tau-\tau_{i,l}),
 \]
 
-其中 `u=0` 对应当前 Snapshot。若老师的 `alpha` 定义是以全局 `t=0` 为参考，则才使用 `t_i+u`。这两种写法会产生不同的整体相位，正式实现前必须根据数据提取定义确认，不能把测量时间戳自动代入而造成相位重复计算。
+Theory PDF 第 250–251 页列出同步处理及 Snapshot 局部模型。项目约定 alpha 为局部 u=0 的复系数，未额外叠加载波相位。误把测量时间 tᵢ 加到 u 上会给各径引入 exp(j2πνₗtᵢ)；频移不同时相对相位可能改变，进而改变相干包络。只有各径共享同一相位旋转时包络才必然不变。文件绝对相位参考及跨 Snapshot 连续性未确认。
 
 在给定基带频率偏移 `f` 时，离散频率响应可写为
 
@@ -163,11 +163,11 @@ H_{i,\mathrm{norm}}(f)=
 
 | 分析项目 | 所需数据 | 建议方法 | 可行性结论 |
 |---|---|---|---|
-| 信道包络与功率分布 | `alpha`、`tau`，以及选定的频率点 | 先构造每个 Snapshot 的 `H_i(f_0)`，再分析 `|H_i|` 和 `|H_i|^2` | **需要假设**。`alpha` 本身不是已测窄带包络样本；必须说明频率点和相位参考 |
-| Rayleigh 拟合 | Snapshot 级复信道样本 | 对归一化 `|H_i|` 做 MLE、CDF/QQ 图和 GOF 检验 | **可做探索性拟合**，但样本只有 83/57，且空间相关；不能预先假设 Rayleigh |
+| 信道包络与功率分布 | `alpha`、`tau`，以及选定的频率点 | 先构造每个 Snapshot 的 `H_i(f_0)`，再分析 `\|H_i\|` 和 `\|H_i\|^2` | **需要假设**。`alpha` 本身不是已测窄带包络样本；必须说明频率点和相位参考 |
+| Rayleigh 拟合 | Snapshot 级复信道样本 | 对归一化 `\|H_i\|` 做 MLE、CDF/QQ 图和 GOF 检验 | **可做探索性拟合**，但样本只有 83/57，且空间相关；不能预先假设 Rayleigh |
 | Rician 拟合 | Snapshot 级复信道样本、LOS/散射假设 | 拟合 Rician 参数并与 Rayleigh、Nakagami 用 AIC/BIC 和 GOF 比较 | **需要假设**；若没有明确 LOS 分量，K-factor 的物理解释有限 |
 | Nakagami 拟合 | Snapshot 级包络功率 | 对每个 Snapshot 一个包络样本拟合 `m` 和 `\Omega` | **可做探索性拟合**；要报告置信区间和样本相关性 |
-| Rician K-factor | 复信道样本或可靠 LOS 分解 | 若有 LOS 分解，`K=|\mu|^2/(2\sigma^2)`；否则只能做分布模型参数估计 | **有限可行**；不能使用 15 条 MPC 直接代替 15 个独立样本 |
+| Rician K-factor | 复信道样本或可靠 LOS 分解 | 若有 LOS 分解，`K=\|\mu\|^2/(2\sigma^2)`；否则只能做分布模型参数估计 | **有限可行**；不能使用 15 条 MPC 直接代替 15 个独立样本 |
 | 空间 ACF | 按距离排序的 Snapshot 级 `H_i(f_0)` | 使用实际 `d` 间隔估计空间相关或半变异函数 | **可做探索性分析**；应称为空间相关，不应直接称为时间 ACF |
 | 时间 ACF | 均匀且高采样率的复信道时间序列 | `R_H(\Delta t)=E[H(t)H^*(t+\Delta t)]` | **当前不足以可靠计算**；1--2 s 间隔无法解析 ±75 Hz Doppler 引起的快速变化 |
 | Doppler 功率谱 | 高频连续复信道时间序列 | 由 ACF FFT 或直接时变信号 FFT 获得 PSD | **当前不足**。可以展示 `nu` 的 MPC 加权直方图，但不能称为 fading Doppler PSD |
@@ -176,9 +176,9 @@ H_{i,\mathrm{norm}}(f)=
 
 | 分析项目 | 所需数据 | 建议方法 | 可行性结论 |
 |---|---|---|---|
-| 离散 PDP | `alpha`、`tau` | `P_i(\tau)=\sum_l|\alpha_{i,l}|^2\delta(\tau-\tau_{i,l})`；可按明确 bin 汇总 | **可以直接计算**，但这是 MPC-based measured PDP，不是原始采样波形重建的 PDP |
-| 归一化 PDP | `alpha`、`tau` | 用 `|alpha|^2/P_i`，比较不同距离和场景的时延结构 | **可以直接计算**，适合 Phase 4 的第一步 |
-| Delay-Doppler 点云 | `alpha`、`tau`、`nu` | 以 `(|alpha|^2, tau, nu)` 形成离散点记录 | **可以直接生成描述性结果**；每个 Snapshot 只有 15 点 |
+| 离散 PDP | `alpha`、`tau` | `P_i(\tau)=\sum_l\|\alpha_{i,l}\|^2\delta(\tau-\tau_{i,l})`；可按明确 bin 汇总 | **可以直接计算**，但这是 MPC-based measured PDP，不是原始采样波形重建的 PDP |
+| 归一化 PDP | `alpha`、`tau` | 用 `\|alpha\|^2/P_i`，比较不同距离和场景的时延结构 | **可以直接计算**，适合 Phase 4 的第一步 |
+| Delay-Doppler 点云 | `alpha`、`tau`、`nu` | 以 `(\|alpha\|^2, tau, nu)` 形成离散点记录 | **可以直接生成描述性结果**；每个 Snapshot 只有 15 点 |
 | Delay-Doppler scattering function | 多次时间观测下的二维统计 | 对 Delay-Doppler 点云做窗口化/加权平均或核平滑 | **需要假设且可靠性有限**；真正的 scattering function 需要时间统计平稳条件 |
 | 时间-频率 ACF | 规则的 `H(t,f)` 网格 | 计算二维相关函数并检查 WSSUS 结构 | **当前不足**；没有实测规则时间-频率网格 |
 | 相干带宽 | PDP 或时延扩展；最好有实测频响 | 由 PDP 频响相关性计算；也可用 `B_c\approx1/(5\sigma_\tau)` 等经验近似 | **粗略可行**。Phase 2 的 RMS delay spread 可给近似量，但结果依赖相关系数定义；不能冒充直接频响测量 |

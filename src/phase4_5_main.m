@@ -4,8 +4,9 @@ function phase4_5_main()
 % This program intentionally performs aggregation and consistency checks only.
 % It does not re-implement the PDP, Doppler, envelope-fit, ACF, or frequency
 % correlation calculations from Phases 4.1-4.4.
-
 projectRoot = fileparts(fileparts(mfilename('fullpath')));
+review = readtable(fullfile(projectRoot,'src','envelope_review.csv'),'TextType','string');
+band = readtable(fullfile(projectRoot,'results','tables','phase4_4_snapshot_coherence_bandwidth.csv'),'TextType','string');
 outputRoot = fullfile(projectRoot, 'phase4_5');
 tableRoot = fullfile(outputRoot, 'tables');
 figureRoot = fullfile(outputRoot, 'figures');
@@ -67,7 +68,19 @@ for s = 1:2
     scene(s).FlightHeight_m = heights(s);
     scene(s).CleanSnapshots = expectedSnapshots(s);
     scene(s).MPCPerSnapshot = 15;
-    scene(s).BestEnvelopeDistribution = "Rician";
+    scene(s).BestEnvelopeDistribution = reviewedEnvelopeChoice(rows42,review,scenario);
+    b = band(band.Scenario==scenario,:);
+    assert(isequal(b.SnapshotIndex,rows41.SnapshotIndex),'Misaligned Phase 4.4 rows.');
+    scene(s).MeanDelayMean_us = mean(rows41.MeanDelay_us);
+    scene(s).MeanDelayIQR_us = meanDelayQ3-meanDelayQ1;
+    scene(s).RMSDelaySpreadMean_us = mean(rows41.RMSDelaySpread_us);
+    scene(s).RMSDelaySpreadIQR_us = row44.RMSDelaySpread_Q3_us-row44.RMSDelaySpread_Q1_us;
+    scene(s).EqualSnapshotDopplerMeanIQR_Hz = dopplerMeanQ3-dopplerMeanQ1;
+    scene(s).EqualSnapshotDopplerSpreadIQR_Hz = dopplerSpreadQ3-dopplerSpreadQ1;
+    scene(s).ApproxBcMean_MHz = mean(b.RuleOfThumbBc50_MHz);
+    scene(s).ApproxBcIQR_MHz = row44.RuleOfThumbBc50_Q3_MHz-row44.RuleOfThumbBc50_Q1_MHz;
+    scene(s).StrictBc50Mean_MHz = mean(b.CorrelationBc50_MHz,'omitnan');
+    scene(s).StrictBc50IQR_MHz = row44.CorrelationBc50_Q3_MHz-row44.CorrelationBc50_Q1_MHz;
     scene(s).RicianK = rician.RicianK;
     scene(s).RicianK_dB = 10*log10(rician.RicianK);
     scene(s).RicianSigma = rician.RicianSigma;
@@ -122,17 +135,6 @@ writetable(comparison, fullfile(tableRoot, ...
 % entries such as the selected distribution and conditional classification
 % can share the same table as numeric parameters.
 parameterRows = cell(0, 13);
-for s = 1:2
-    c = scene(s);
-    other = scene(3-s);
-    if s == 1
-        cName = 'Scenario I'; otherName = 'Scenario II';
-    else
-        cName = 'Scenario II'; otherName = 'Scenario I';
-    end
-    %#ok<NASGU> % cName/otherName make the loop intent explicit for review.
-end
-
 parameterRows(end+1,:) = {'Clean Snapshot count','Number of retained normal-state snapshots', ...
     localFmt(scene(1).CleanSnapshots), localFmt(scene(2).CleanSnapshots), 'count', ...
     'complete clean dataset count', 'Phase 2 clean dataset', 'measured_MPC_derived', NaN,NaN,NaN,NaN, ...
@@ -141,26 +143,27 @@ parameterRows(end+1,:) = {'MPC per Snapshot','Number of MPC paths used to charac
     '15','15','count', 'fixed per Snapshot', 'Phase 1-4 input structure', 'measured_MPC_derived', NaN,NaN,NaN,NaN, ...
     'The 15 MPC are not 15 independent fading samples.'};
 parameterRows(end+1,:) = {'Best envelope distribution','Distribution with the strongest combined fit evidence', ...
-    'Rician','Rician','categorical', 'MLE; AIC/BIC/KS/bootstrap comparison', 'Phase 4.2', 'model_estimate_from_alpha', NaN,NaN,NaN,NaN, ...
-    'Rician is preferred in both scenarios; this does not prove LOS.'};
+    char(scene(1).BestEnvelopeDistribution),char(scene(2).BestEnvelopeDistribution), ...
+    'categorical','Review checked against AIC/BIC/KS/bootstrap','Phase 4.2','model_estimate_from_alpha',NaN,NaN,NaN,NaN, ...
+    'An envelope fit does not establish geometric LOS.'};
 parameterRows(end+1,:) = {'Rician K-factor','Deterministic-to-diffuse power ratio in the fitted Rician model', ...
     localFmt(scene(1).RicianK), localFmt(scene(2).RicianK), 'linear ratio', 'MLE fit to normalized coherent envelope', 'Phase 4.2', 'model_estimate_from_alpha', NaN,NaN,NaN,NaN, 'Do not interpret as direct LOS proof.'};
 parameterRows(end+1,:) = {'Rician K-factor','Same fitted ratio on a logarithmic scale', ...
     localFmt(scene(1).RicianK_dB), localFmt(scene(2).RicianK_dB), 'dB', '10 log10(K)', 'Phase 4.2', 'model_estimate_from_alpha', NaN,NaN,NaN,NaN, 'Scenario I has the larger fitted deterministic component ratio.'};
-parameterRows(end+1,:) = {'Rician fit AIC','AIC of the selected Rician fit; lower is better', ...
+parameterRows(end+1,:) = {'Rician fit AIC','AIC of the Rician fit; lower is better', ...
     localFmt(scene(1).RicianAIC), localFmt(scene(2).RicianAIC), 'dimensionless', 'MLE model comparison', 'Phase 4.2', 'model_estimate_from_alpha', NaN,NaN,NaN,NaN, 'AIC is compared with Rayleigh and Nakagami-m in the Phase 4.2 table.'};
-parameterRows(end+1,:) = {'Rician fit BIC','BIC of the selected Rician fit; lower is better', ...
+parameterRows(end+1,:) = {'Rician fit BIC','BIC of the Rician fit; lower is better', ...
     localFmt(scene(1).RicianBIC), localFmt(scene(2).RicianBIC), 'dimensionless', 'MLE model comparison', 'Phase 4.2', 'model_estimate_from_alpha', NaN,NaN,NaN,NaN, 'Parameter count is penalized.'};
-parameterRows(end+1,:) = {'Rician KS statistic','KS distance for the selected Rician fit; lower is better', ...
+parameterRows(end+1,:) = {'Rician KS statistic','KS distance for the Rician fit; lower is better', ...
     localFmt(scene(1).RicianKS), localFmt(scene(2).RicianKS), 'dimensionless', 'parameter-bootstrap KS comparison', 'Phase 4.2', 'model_estimate_from_alpha', NaN,NaN,NaN,NaN, 'Bootstrap p-values are also retained in the comparison CSV.'};
 parameterRows(end+1,:) = {'Mean Delay','Power-weighted mean MPC delay within one Snapshot', ...
     localFmt(scene(1).MeanDelayMedian_us), localFmt(scene(2).MeanDelayMedian_us), 'us', 'Snapshot median [Q1, Q3]', 'Phase 4.1', 'measured_MPC_derived', scene(1).MeanDelayQ1_us,scene(1).MeanDelayQ3_us,scene(2).MeanDelayQ1_us,scene(2).MeanDelayQ3_us, 'Q1-Q3 are shown in dedicated columns.'};
 parameterRows(end+1,:) = {'RMS Delay Spread','Power-weighted temporal dispersion of the MPC delays', ...
     localFmt(scene(1).RMSDelaySpreadMedian_us), localFmt(scene(2).RMSDelaySpreadMedian_us), 'us', 'Snapshot median [Q1, Q3]', 'Phase 4.1 / 4.4', 'measured_MPC_derived', scene(1).RMSDelaySpreadQ1_us,scene(1).RMSDelaySpreadQ3_us,scene(2).RMSDelaySpreadQ1_us,scene(2).RMSDelaySpreadQ3_us, 'Smaller spread implies a broader approximate coherence bandwidth.'};
 parameterRows(end+1,:) = {'Snapshot-mean Doppler','Mean of per-Snapshot power-weighted Doppler means', ...
-    localFmt(scene(1).EqualSnapshotMeanDoppler_Hz), localFmt(scene(2).EqualSnapshotMeanDoppler_Hz), 'Hz', 'equal-Snapshot mean [median; Q1, Q3]', 'Phase 4.1 / 4.3', 'measured_MPC_derived', scene(1).EqualSnapshotDopplerMeanQ1_Hz,scene(1).EqualSnapshotDopplerMeanQ3_Hz,scene(2).EqualSnapshotDopplerMeanQ1_Hz,scene(2).EqualSnapshotDopplerMeanQ3_Hz, 'Scenario signs differ; geometry and flight direction may contribute.'};
+    localFmt(scene(1).EqualSnapshotMeanDoppler_Hz), localFmt(scene(2).EqualSnapshotMeanDoppler_Hz), 'Hz', 'equal-Snapshot mean; separate median, Q1, Q3 and IQR', 'Phase 4.1 / 4.3', 'measured_MPC_derived', scene(1).EqualSnapshotDopplerMeanQ1_Hz,scene(1).EqualSnapshotDopplerMeanQ3_Hz,scene(2).EqualSnapshotDopplerMeanQ1_Hz,scene(2).EqualSnapshotDopplerMeanQ3_Hz, 'Scenario signs differ; geometry and flight direction may contribute.'};
 parameterRows(end+1,:) = {'Snapshot-internal Doppler Spread','Mean of per-Snapshot power-weighted RMS Doppler spreads', ...
-    localFmt(scene(1).EqualSnapshotMeanDopplerSpread_Hz), localFmt(scene(2).EqualSnapshotMeanDopplerSpread_Hz), 'Hz', 'equal-Snapshot mean [median; Q1, Q3]', 'Phase 4.1 / 4.3', 'measured_MPC_derived', scene(1).EqualSnapshotDopplerSpreadQ1_Hz,scene(1).EqualSnapshotDopplerSpreadQ3_Hz,scene(2).EqualSnapshotDopplerSpreadQ1_Hz,scene(2).EqualSnapshotDopplerSpreadQ3_Hz, 'This is not the same as the global all-MPC power-weighted spread.'};
+    localFmt(scene(1).EqualSnapshotMeanDopplerSpread_Hz), localFmt(scene(2).EqualSnapshotMeanDopplerSpread_Hz), 'Hz', 'equal-Snapshot mean; separate median, Q1, Q3 and IQR', 'Phase 4.1 / 4.3', 'measured_MPC_derived', scene(1).EqualSnapshotDopplerSpreadQ1_Hz,scene(1).EqualSnapshotDopplerSpreadQ3_Hz,scene(2).EqualSnapshotDopplerSpreadQ1_Hz,scene(2).EqualSnapshotDopplerSpreadQ3_Hz, 'This is not the same as the global all-MPC power-weighted spread.'};
 parameterRows(end+1,:) = {'Global Doppler Mean','Mean Doppler after combining all clean MPC with power weights', ...
     localFmt(scene(1).GlobalPowerWeightedMeanDoppler_Hz), localFmt(scene(2).GlobalPowerWeightedMeanDoppler_Hz), 'Hz', 'all-MPC power-weighted scene statistic', 'Phase 4.3', 'measured_MPC_derived', NaN,NaN,NaN,NaN, 'High-power Snapshots receive more weight.'};
 parameterRows(end+1,:) = {'Global Doppler Spread','RMS Doppler spread after combining all clean MPC with power weights', ...
@@ -186,6 +189,25 @@ parameterTable = cell2table(parameterRows, 'VariableNames', ...
     {'ParameterName','PhysicalMeaning','ScenarioIValue','ScenarioIIValue','Unit', ...
      'StatisticDefinition','SourcePhase','ParameterNature','ScenarioI_Q1','ScenarioI_Q3', ...
      'ScenarioII_Q1','ScenarioII_Q3','Notes'});
+% Numeric statistics are separate from the human-readable display value.
+keys = ["Mean Delay","RMS Delay Spread","Snapshot-mean Doppler", ...
+    "Snapshot-internal Doppler Spread","Approximate Coherence Bandwidth","Strict Bc50 median"];
+[found,idx] = ismember(keys,string(parameterTable.ParameterName));
+assert(all(found));
+for s = 1:2
+    c = scene(s);
+    prefix = erase(c.Scenario," ")+"_";
+    avg = nan(height(parameterTable),1);
+    med = avg;
+    avg(idx) = [c.MeanDelayMean_us c.RMSDelaySpreadMean_us c.EqualSnapshotMeanDoppler_Hz ...
+        c.EqualSnapshotMeanDopplerSpread_Hz c.ApproxBcMean_MHz c.StrictBc50Mean_MHz];
+    med(idx) = [c.MeanDelayMedian_us c.RMSDelaySpreadMedian_us c.EqualSnapshotDopplerMeanMedian_Hz ...
+        c.EqualSnapshotDopplerSpreadMedian_Hz c.ApproxBcMedian_MHz c.StrictBc50Median_MHz];
+    parameterTable.(prefix+"Mean") = avg;
+    parameterTable.(prefix+"Median") = med;
+    parameterTable.(prefix+"IQR") = parameterTable.(prefix+"Q3")-parameterTable.(prefix+"Q1");
+end
+parameterTable.QuantileMethod = repmat("linear: 1+(N-1)p",height(parameterTable),1);
 writetable(parameterTable, fullfile(tableRoot, ...
     'phase4_5_small_scale_parameter_summary.csv'), 'Encoding', 'UTF-8');
 
@@ -226,30 +248,10 @@ fprintf('Strict Bc50 resolved: Scenario I %d/%d; Scenario II %d/%d.\n', ...
     end
 end
 
-function [q1, med, q3] = localStats(values)
-values = double(values(:));
-values = values(isfinite(values));
-assert(~isempty(values), 'Cannot summarize an empty numeric vector.');
-values = sort(values);
-q1 = localQuantile(values, 0.25);
-med = localQuantile(values, 0.50);
-q3 = localQuantile(values, 0.75);
-end
-
-function q = localQuantile(values, p)
-n = numel(values);
-if n == 1
-    q = values(1);
-    return;
-end
-position = 1 + (n - 1)*p;
-lower = floor(position);
-upper = ceil(position);
-if lower == upper
-    q = values(lower);
-else
-    q = values(lower) + (position - lower)*(values(upper) - values(lower));
-end
+function [q1,med,q3] = localStats(values)
+assert(all(isfinite(values)) && ~isempty(values),'Invalid sample.');
+q = sampleQuantile(values,[.25 .5 .75]);
+q1 = q(1); med = q(2); q3 = q(3);
 end
 
 function textValue = localFmt(value)

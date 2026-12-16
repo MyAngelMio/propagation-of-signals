@@ -1,5 +1,9 @@
 # Phase 5.3 Statistical Channel Generator — Model Design
 
+> [Audit 01](report/issue_01_delay_reference.md). Both channel and generationInfo expose delayReference. Source delays retain their unconfirmed time origin. Neither mode shifts path delays or Doppler to a new geometric position.
+
+> [Audit 02](report/issue_02_distance_sampling.md). The original default and historical results use scene-wide sampling. Optional nearest sampling conditions the candidate pool on horizontal distance. Both modes apply the same relative gain ratio once.
+
 ## 1. Purpose and scope
 
 Phase 5.3 implements the first statistical generator for the project. It is an empirical complete-Snapshot bootstrap model, not a generator based on independently fitted distributions for individual MPCs. A realization is produced by selecting one clean Snapshot from the requested scenario with replacement and retaining its complete 15-path tuple:
@@ -54,12 +58,15 @@ The Phase 3 gain is a relative/effective power model. It is not an absolute cali
 Required `request` fields:
 
 - `targetDistance_m`: scalar horizontal distance, restricted to the measured range of the selected scenario;
+- `samplingMode`: optional `"scenario"` (default) or `"nearest"`. Only the latter requires `neighborCount`, an integer from 1 to the clean scene size. The pool contains the closest rows by absolute horizontal distance, breaking ties by clean row. Check `generationInfo.candidateCleanRows`, `maxCandidateGap_m` and `channel.sourceMinusTarget_m` for spatial support. The measurement timestamp belongs to the source;
 - `numRealizations`: positive integer;
 - `localTime_s`: local time grid in seconds;
 - `frequencyOffset_Hz`: baseband frequency-offset grid in Hz;
 - `randomSeed`: integer seed for reproducible complete-Snapshot sampling.
 
 The function loads the clean data through the Phase 5.1 interface. It does not mix scenarios and restores the caller's MATLAB RNG state after sampling.
+
+The five numerical fields require real, finite numeric inputs. Time and frequency accept vectors; count and target distance are positive scalars, count integral. The Twister seed must be an integer from 0 through 4294967295. Nonpositive, nonfinite or complex gains and scaling factors are rejected.
 
 ## 4. Output contract
 
@@ -81,7 +88,7 @@ The channel is represented as discrete MPC groups. No sampled Dirac-delta array 
 
 ## 5. Sampling and usage boundaries
 
-1. Sampling is uniform over the clean Snapshot rows with replacement.
+1. Sampling is uniform with replacement within the selected pool. With one neighbor, every draw repeats a single row. With the entire scene, the distribution is unconditional.
 2. The complete Snapshot is the atomic empirical sample; the 15 MPCs are never sampled independently or re-paired across Snapshots.
 3. Scenario I and Scenario II retain separate parameter sets.
 4. Target distances outside the measured range are rejected rather than extrapolated.

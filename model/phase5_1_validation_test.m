@@ -21,14 +21,32 @@ if ~validation.ok
 end
 
 % Negative test: the validator must reject a missing/invalid canonical delay.
-negativeData = datasets{1};
-negativeData.tau_s(1, 1) = NaN;
-negativeValidation = validateModelInputs(parameters, negativeData);
-negativeTestPassed = ~negativeValidation.ok;
-if ~negativeTestPassed
-    error('phase5_1_validation_test:NegativeTestFailed', ...
-        'Validator did not reject an invalid tau_s value.');
-end
+bad = datasets;
+bad{1}.tau_s(1,1) = NaN;
+mustReject(parameters,bad,"tau_s must be finite");
+negativeTestPassed = true;
+bad = datasets;
+bad{2}.scenarioId = bad{1}.scenarioId;
+mustReject(parameters,bad,"each scenario exactly once");
+mustReject(parameters,{datasets{1},datasets{1}},"each scenario exactly once");
+badP = parameters;
+badP.scenarios(2).scenarioId = badP.scenarios(1).scenarioId;
+mustReject(badP,datasets,"Parameter scenario IDs must be unique");
+bad = datasets;
+bad{2}.snapshotIndex(1) = NaN;
+mustReject(parameters,bad,"finite positive integers");
+bad = datasets;
+bad{2}.snapshotIndex(1) = 999;
+mustReject(parameters,bad,"does not match featureRows");
+badP = parameters;
+badP.scenarios(1).largeScale.slope_dB_per_decade = 0;
+mustReject(badP,datasets,"large-scale slope");
+badP = parameters;
+badP.scenarios(1).largeScale.interceptEffectiveLoss_dB = Inf;
+mustReject(badP,datasets,"large-scale intercept");
+badP = parameters;
+badP.scenarios(1).distanceRange_m = [1 2];
+mustReject(badP,datasets,"distance range");
 
 report = struct();
 report.ok = true;
@@ -42,12 +60,19 @@ report.alphaComplex = cellfun(@(x) ~isreal(x.alpha), datasets).';
 report.sourceFilesExist = cellfun(@(x) isfile(x.source.rawMATFile), datasets).';
 report.validatorChecks = validation;
 report.negativeInvalidTauTestPassed = negativeTestPassed;
+report.negativeChecksPassed = 9;
 
-fprintf('Phase 5.1 validation passed.\\n');
+fprintf('Phase 5.1 validation passed.\n');
 for k = 1:numel(datasets)
     d = datasets{k};
-    fprintf('%s: %d Snapshots x %d MPC; tau conversion max error %.3g s; alpha complex=%d.\\n', ...
+    fprintf('%s: %d Snapshots x %d MPC; tau conversion max error %.3g s; alpha complex=%d.\n', ...
         d.scenarioId, d.numSnapshots, d.numMPC, report.tauConversionMaxError_s(k), report.alphaComplex(k));
 end
-fprintf('Negative invalid-tau test passed: %d.\\n', negativeTestPassed);
+fprintf('Specific negative checks passed: %d.\n', report.negativeChecksPassed);
+end
+
+function mustReject(p,d,reason)
+v = validateModelInputs(p,d);
+assert(~v.ok && any(contains(v.errors,reason)), ...
+    'phase5_1:WrongReason','Expected validation error containing %s',reason);
 end

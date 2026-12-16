@@ -3,6 +3,8 @@ function [channel, generationInfo] = generateStatisticalChannel( ...
 %GENERATESTATISTICALCHANNEL Generate an empirical Snapshot-bootstrap channel.
 %
 % Each realization samples one complete clean Snapshot with replacement.
+% request.samplingMode: "scenario" (default) or "nearest" with neighborCount.
+% Distance selects a pool in nearest mode; no geometric delay/Doppler shift.
 % The 15 alpha/tau/nu records remain paired. The source alpha scale is
 % removed using the Phase 3 effective gain at the source distance and the
 % target gain is applied once. No shadow-fading term or random phase is added.
@@ -23,52 +25,70 @@ for k = 1:numel(requiredRequest)
 end
 
 scenarioParameter = findScenario(parameters.scenarios, scenarioId);
+for k = 1:numel(requiredRequest)
+    key = requiredRequest{k};
+    v = request.(key);
+    if ~isnumeric(v) || ~isreal(v) || ~isvector(v) || isempty(v) || any(~isfinite(v(:)))
+        error('generateStatisticalChannel:InvalidNumericInput', ...
+            '%s must contain finite real numeric values in a scalar or vector.',key);
+    end
+end
 targetDistance_m = double(request.targetDistance_m);
 numRealizations = double(request.numRealizations);
 localTime_s = double(request.localTime_s(:));
 frequencyOffset_Hz = double(request.frequencyOffset_Hz(:).');
 randomSeed = double(request.randomSeed);
 
-if ~isscalar(targetDistance_m) || ~isfinite(targetDistance_m) || targetDistance_m <= 0
+if ~isscalar(targetDistance_m) || targetDistance_m <= 0
     error('generateStatisticalChannel:InvalidTargetDistance', ...
         'targetDistance_m must be one finite positive scalar.');
 end
-if targetDistance_m < scenarioParameter.distanceRange_m(1) || ...
-        targetDistance_m > scenarioParameter.distanceRange_m(2)
-    error('generateStatisticalChannel:DistanceExtrapolation', ...
-        'Target distance %.6g m is outside the measured range [%.6g, %.6g] m for %s.', ...
-        targetDistance_m, scenarioParameter.distanceRange_m(1), ...
-        scenarioParameter.distanceRange_m(2), scenarioId);
-end
-if ~isscalar(numRealizations) || ~isfinite(numRealizations) || ...
+if ~isscalar(numRealizations) || ...
         numRealizations < 1 || numRealizations ~= floor(numRealizations)
     error('generateStatisticalChannel:InvalidRealizationCount', ...
         'numRealizations must be a positive integer.');
 end
-if isempty(localTime_s) || any(~isfinite(localTime_s)) || ~isreal(localTime_s)
-    error('generateStatisticalChannel:InvalidLocalTime', ...
-        'localTime_s must contain finite real seconds.');
-end
-if isempty(frequencyOffset_Hz) || any(~isfinite(frequencyOffset_Hz)) || ...
-        ~isreal(frequencyOffset_Hz)
-    error('generateStatisticalChannel:InvalidFrequencyGrid', ...
-        'frequencyOffset_Hz must contain finite real hertz values.');
-end
-if ~isscalar(randomSeed) || ~isfinite(randomSeed) || ...
+if ~isscalar(randomSeed) || randomSeed<0 || randomSeed>double(intmax('uint32')) || ...
         randomSeed ~= floor(randomSeed)
     error('generateStatisticalChannel:InvalidRandomSeed', ...
-        'randomSeed must be one finite integer.');
+        'randomSeed must be an integer in [0, 2^32-1].');
 end
 
 % Reuse the Phase 5.1 data boundary and infer the project root from the
 % parameter source contract. This keeps source selection centralized.
 projectRoot = fileparts(fileparts(fileparts(parameters.sourceFiles.cleanMPCMAT)));
 data = loadCleanMPCData(scenarioId, string(projectRoot));
+% Use full-precision clean endpoints, not rounded Phase 3 report values.
+limits = [min(data.snapshotDistance_m),max(data.snapshotDistance_m)];
+if targetDistance_m < limits(1) || targetDistance_m > limits(2)
+    error('generateStatisticalChannel:DistanceExtrapolation', ...
+        'Target distance %.16g m is outside [%.16g, %.16g] m for %s.', ...
+        targetDistance_m,limits(1),limits(2),scenarioId);
+end
+
+mode = "scenario";
+if isfield(request,'samplingMode')
+    mode = string(request.samplingMode);
+end
+if ~isscalar(mode) || ismissing(mode) || ~ismember(mode,["scenario","nearest"])
+    error('generateStatisticalChannel:InvalidMode','Use scenario or nearest.');
+end
+if mode == "nearest"
+    if ~isfield(request,'neighborCount')
+        error('generateStatisticalChannel:MissingNeighborCount','Specify neighborCount in nearest mode.');
+    end
+    pool = nearestSnapshotRows(data.snapshotDistance_m,targetDistance_m,request.neighborCount);
+else
+    if isfield(request,'neighborCount')
+        error('generateStatisticalChannel:UnexpectedNeighborCount','neighborCount requires nearest mode.');
+    end
+    pool = (1:data.numSnapshots)';
+end
 
 oldRng = rng;
 cleanup = onCleanup(@() rng(oldRng)); %#ok<NASGU>
 rng(randomSeed, 'twister');
-sampledCleanSnapshotRow = randi(data.numSnapshots, numRealizations, 1);
+sampledCleanSnapshotRow = pool(randi(numel(pool),numRealizations,1));
 
 sourceDistance_m = data.snapshotDistance_m(sampledCleanSnapshotRow);
 sourceAlpha = data.alpha(sampledCleanSnapshotRow, :);
@@ -79,6 +99,12 @@ sourceGain = effectiveLargeScaleGain(scenarioParameter.largeScale, sourceDistanc
 targetGain = effectiveLargeScaleGain(scenarioParameter.largeScale, targetDistance_m);
 amplitudeScaleFactor = sqrt(targetGain ./ sourceGain);
 powerScaleFactor = targetGain ./ sourceGain;
+for factor = {sourceGain,targetGain,amplitudeScaleFactor,powerScaleFactor}
+    v = factor{1};
+    if ~isreal(v) || any(~isfinite(v) | v<=0,'all')
+        error('generateStatisticalChannel:InvalidGain','Expected finite positive real gains.');
+    end
+end
 
 % Only the amplitude scale changes. Path delays, Doppler, and relative
 % complex alpha phases are copied as one complete Snapshot.
@@ -102,11 +128,14 @@ end
 
 channel = struct();
 channel.schemaVersion = "phase5.3";
+channel.delayReference = data.delayReference;
 channel.scenarioId = scenarioId;
 channel.realizationIndex = (1:numRealizations).';
 channel.cleanSnapshotRow = sampledCleanSnapshotRow;
 channel.originalSnapshotIndex = data.snapshotIndex(sampledCleanSnapshotRow);
 channel.sourceDistance_m = sourceDistance_m;
+channel.samplingMode = mode;
+channel.sourceMinusTarget_m = sourceDistance_m - targetDistance_m;
 channel.targetDistance_m = targetDistance_m;
 channel.measurementTime_s = data.snapshotTime_s(sampledCleanSnapshotRow);
 channel.localTime_s = localTime_s;
@@ -139,11 +168,19 @@ generationInfo.modelName = "empirical_snapshot_bootstrap";
 generationInfo.dataOrigin = "clean measured MPC data resampled by complete Snapshot";
 generationInfo.scenarioId = scenarioId;
 generationInfo.targetDistance_m = targetDistance_m;
-generationInfo.distanceRange_m = scenarioParameter.distanceRange_m;
+generationInfo.distanceRange_m = limits;
 generationInfo.numRealizations = numRealizations;
 generationInfo.randomSeed = randomSeed;
 generationInfo.mpcPerRealization = N;
+generationInfo.samplingMode = mode;
+generationInfo.candidateCleanRows = pool;
+generationInfo.candidateCount = numel(pool);
+generationInfo.maxCandidateGap_m = max(abs(data.snapshotDistance_m(pool)-targetDistance_m));
+generationInfo.distanceConditionsSampling = mode == "nearest" && numel(pool)<data.numSnapshots;
 generationInfo.sampledSnapshotRule = "uniform with replacement over complete clean Snapshots";
+if mode == "nearest"
+    generationInfo.sampledSnapshotRule = "uniform with replacement over nearest complete Snapshots by horizontal distance";
+end
 generationInfo.alphaScalingRule = "alpha_scaled=alpha_original*sqrt(G_LS(target)/G_LS(source))";
 generationInfo.largeScaleGainAppliedOnce = true;
 generationInfo.shadowFadingAdded = false;
@@ -153,6 +190,10 @@ generationInfo.scenarioParametersMixed = false;
 generationInfo.localTimeUnit = "s";
 generationInfo.frequencyOffsetUnit = "Hz";
 generationInfo.delayUnit = "s";
+generationInfo.delayReference = channel.delayReference;
+generationInfo.targetDistanceAdjustsDelay = false;
+generationInfo.targetDistanceAdjustsDoppler = false;
+generationInfo.measurementTimeReference = "source Snapshot only; not target flight time";
 generationInfo.formula = "H=sum_l alpha_scaled_l*exp(+j*2*pi*nu_l*u)*exp(-j*2*pi*f*tau_l)";
 generationInfo.sourceFiles = data.source;
 generationInfo.assumptions = [ ...

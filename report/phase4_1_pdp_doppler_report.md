@@ -89,7 +89,7 @@ d_{\mathrm{boundary}}=75-|\nu|.
 
 ### 4.1 clean dataset
 
-| 场景 | clean MPC | `|nu|` 最大值 | 距边界 ≤0.001 Hz | ≤0.1 Hz | ≤0.5 Hz | ≤1 Hz | ≤0.5 Hz 的功率占比 |
+| 场景 | clean MPC | `\|nu\|` 最大值 | 距边界 ≤0.001 Hz | ≤0.1 Hz | ≤0.5 Hz | ≤1 Hz | ≤0.5 Hz 的功率占比 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Scenario I | 1245 | 74.999932 Hz | 1 | 1 | 1 | 2 | 0.004056% |
 | Scenario II | 855 | 74.999932 Hz | 1 | 2 | 2 | 2 | 0.011347% |
@@ -108,7 +108,7 @@ clean 数据中距 `±75 Hz` 不超过 0.5 Hz 的 3 条 MPC 为：
 
 为避免把异常点带入正常统计，excluded Snapshot 没有进入 Phase 4.1 的 Snapshot 表和 Doppler 统计。但边界审查单独保留了它们：
 
-| 场景 | excluded Snapshot | `|nu|` ≤0.5 Hz 内的 MPC | 候选 MPC 功率占该状态数据功率 |
+| 场景 | excluded Snapshot | 距 ±75 Hz 候选边界 ≤0.5 Hz 的 MPC | 候选 MPC 功率占该状态数据功率 |
 |---|---|---:|---:|
 | Scenario I | 17 | 0 | 0 |
 | Scenario II | 16、22、45 | 3 | 1.9083% |

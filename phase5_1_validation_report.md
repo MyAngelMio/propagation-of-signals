@@ -15,9 +15,10 @@
 ## 2. 运行入口
 
 ```matlab
-projectRoot = "C:\Users\Administrator\Documents\无线信号传播原理和实践\Group5_UAV_Channel_Model";
+projectRoot = string(pwd);
 addpath(fullfile(projectRoot, "model"));
 report = phase5_1_validation_test(projectRoot);
+save(fullfile(projectRoot,'model','phase5_1_validation_run.mat'),'report');
 ```
 
 实际运行版本：MATLAB R2026b。
@@ -111,7 +112,7 @@ tau_s = tau_us .* 1e-6;
 | Phase 3 参考距离合法 | 通过 |
 | Rician K-factor 为正且有限 | 通过 |
 
-负向测试：将 Scenario I 的一个 `tau_s` 改为 `NaN`，验证器正确拒绝输入，测试通过。
+负向测试（复核 10）：从完整有效的两场景输入出发，每次只改一个字段或替换一个场景记录，核对预期错误原因。覆盖 NaN 时延、数据及参数场景重复、非有限编号、编号与特征表错位、斜率、截距和距离范围。见[回归记录](report/review_05_to_12.md)。
 
 MATLAB 运行输出摘要：
 
@@ -119,7 +120,7 @@ MATLAB 运行输出摘要：
 Phase 5.1 validation passed.
 Scenario I: 83 Snapshots x 15 MPC; tau conversion max error 0 s; alpha complex=1.
 Scenario II: 57 Snapshots x 15 MPC; tau conversion max error 0 s; alpha complex=1.
-Negative invalid-tau test passed: 1.
+Specific negative checks passed: 9.
 ```
 
 ## 7. 数据契约结论

@@ -1,5 +1,7 @@
 # Phase 4.4：频率相关性与 Coherence Bandwidth 分析
 
+> [审查 01 补充](issue_01_delay_reference.md)　时延零点未确认。单个 Snapshot 内的公共时移不改变频率相关模值或 Bc50。不同 Snapshot 的时移若不同，先平均复相关再取模的结果可能改变。逐径误差不受该结论保护。
+
 运行环境：MATLAB R2026b  
 数据范围：Phase 2 clean dataset  
 分析来源：Phase 4.1 PDP 与 Phase 2 RMS Delay Spread  
@@ -61,7 +63,7 @@ B_{c,50,i}=\min\{\Delta f>0:|\rho_i(\Delta f)|\le0.5\}.
 B_c\approx\frac{k}{\sigma_\tau}.
 \]
 
-为了提供与 0.5 相关性判据相对应的工程参考，本阶段使用常见的 50% 相关近似 (B_c\approx1/(5\sigma_\tau))，即 (k=0.2)。这个 (k) 只是规则近似，实际数值会受 PDP 形状和 Coherence Bandwidth 定义影响，不能与频率相关函数首次过阈值的结果直接混为一谈。
+Theory PDF 第 217–219 页（印刷 201–203）给出 PDP 的傅里叶关系、频率相关近零的描述和一般近似 Bc≈k/στ。k 取决于 PDP 形状及定义。课件没有指定通用 0.2，也没有指定唯一的 0.5 判据。0.2 来自本项目 phase4_4_main 的 1/5 配置，仅为工程参考；未建立它与本数据首次过 0.5 的等价关系。
 
 ## 4. 场景级结果
 
@@ -76,7 +78,7 @@ B_c\approx\frac{k}{\sigma_\tau}.
 
 ### 4.2 相关函数首次达到 0.5 的结果
 
-| Scenario | 达到 |ρ|≤0.5 的 Snapshot | 未达到阈值的 Snapshot | 已解析 Snapshot 的 Bc 中位数 (MHz) | Q1–Q3 (MHz) |
+| Scenario | 相关模值 ≤0.5 的 Snapshot | 未达到阈值的 Snapshot | 仅已解析 Snapshot 的 Bc 中位数 (MHz) | Q1–Q3 (MHz) |
 |---|---:|---:|---:|---|
 | Scenario I | 2 / 83 | 81 | 20.9662 | 12.0765–29.8559 |
 | Scenario II | 0 / 57 | 57 | 不可估计 | 不可估计 |
@@ -105,9 +107,18 @@ Scenario II 的所有 57 个 Snapshot 在 0–50 MHz 频率范围内都没有达
 - 当 (B\gg B_c) 时，不同频率分量经历明显不同的衰落，可表现为 Frequency-Selective Fading。
 - 当 (B) 与 (B_c) 同量级时，属于过渡区域，不能用简单二分判断。
 
-本项目没有提供实际通信信号带宽 (B)，因此不能断言 Group 5 测量信道一定是 Flat Fading 或 Frequency-Selective Fading。实际系统设计时，应将通信信号带宽与目标场景、目标 Snapshot 或保守的 Bc 参考值比较。还必须先明确采用的是 RMS Delay Spread 近似定义，还是频率相关函数阈值定义。
+Theory PDF 第 247–250 页与本项目带宽口径如下：
+
+| 对象 | 已知内容与限制 |
+|---|---|
+| OFDM/FBMC 帧 | 600 个已用子载波，间隔 15 kHz，有效占用 9 MHz；这是帧配置 |
+| 当前 MAT 的估计有效带宽 | 未确认。仅凭 SAGE 标记不能确定估计所用信号、有效频段或校准范围 |
+| PDP 推导的相关函数 | 0–50 MHz 是数值求值区间。38.7457 MHz 是模型交点，不是实测扫频点 |
+| 目标业务带宽 B | 未指定。只能使用上面的条件判断，不能直接代入帧带宽给场景分类 |
 
 ## 7. 验证结果
+
+审查 03–04 修订后在 MATLAB R2026b 运行 phase4_4_main 和 [phase4_4_bandwidth_test](../src/phase4_4_bandwidth_test.m)。140 行的 RuleOfThumb_k 均为无量纲 0.2，近似值 RuleOfThumbBc50_Hz 与 RuleOfThumbBc50_MHz 分列。Hz 乘以 RMS 时延扩展秒数与 0.2 最大相差 2.78×10⁻¹⁷。CSV、两个分场景 MAT 和合并 MAT 一致。除修订字段外，原逐行数据和场景汇总不变。严格带宽 138 行仍为 NaN。
 
 两个 Scenario 均通过完整性验证：
 
@@ -128,7 +139,7 @@ Scenario II 的所有 57 个 Snapshot 在 0–50 MHz 频率范围内都没有达
 3. Scenario I 的相关函数 Bc50 只有 2 个有效 Snapshot，不能把其中位数视为稳定的场景总体估计。
 4. Scenario II 在当前频率范围内没有有效的相关函数 Bc50，因此只能报告 RMS Delay Spread 近似参考值，不能报告该操作性定义下的实测式 Bc 中位数。
 5. (1/(5sigma_τ)) 的系数是工程近似，不应与 0.5 阈值首次交点的数值直接比较或互相替代。
-6. 本阶段未引入绝对功率标定，也没有获得实际通信信号带宽，因此 Flat/Frequency-Selective 只能条件性判断。
+6. 本阶段没有绝对功率标定，目标业务带宽与估计有效带宽待确认。
 
 ## 9. 输出文件
 
@@ -151,8 +162,8 @@ Scenario II 的所有 57 个 Snapshot 在 0–50 MHz 频率范围内都没有达
 图表位于 [`results/figures/phase4_4`](../results/figures/phase4_4/)：
 
 - 两个场景的频率相关函数对比图；
-- 各场景的典型/平均频率相关曲线；
-- Snapshot Coherence Bandwidth 分布图；
+- [Scenario I #40](../results/figures/phase4_4/scenario_i__25_m_frequency_correlation.png) 和 [Scenario II #13](../results/figures/phase4_4/scenario_ii__90_m_frequency_correlation.png) 选取 RMS 时延扩展最接近本场景中位数的原始编号，另画两种场景平均曲线。交点只从各 Snapshot 自身的相关模值提取；
+- [严格 Bc50 逐点图](../results/figures/phase4_4/coherence_bandwidth_distribution.png) 标注两个交点和未解析数。旧对数分箱因末端舍入漏掉 #56。20.9662 MHz 仅为两个交点的中位数，不再画作场景参考线；
 - RMS Delay Spread 与相关函数 Bc 的关系图。
 
 ## 10. 本阶段结论

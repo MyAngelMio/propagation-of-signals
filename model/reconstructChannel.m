@@ -89,6 +89,7 @@ frequencyResponse = pathGains * frequencyPhase;
 
 channel = struct();
 channel.schemaVersion = "phase5.2";
+channel.delayReference = delayReferencePolicy();
 channel.scenarioId = string(scenarioData.scenarioId);
 channel.cleanSnapshotRow = double(cleanSnapshotRow);
 channel.originalSnapshotIndex = double(scenarioData.snapshotIndex(cleanSnapshotRow));
@@ -128,6 +129,7 @@ diagnostics.snapshotPhaseContinuityAssumed = false;
 diagnostics.localTimeUnit = "s";
 diagnostics.frequencyOffsetUnit = "Hz";
 diagnostics.delayUnit = "s";
+diagnostics.delayReference = channel.delayReference;
 diagnostics.formula = "H(u,f)=sum_l alpha_l*exp(+j*2*pi*nu_l*u)*exp(-j*2*pi*f*tau_l)";
 diagnostics.timeConvention = "positive Doppler phase exp(+j*2*pi*nu*u), reused from Phase 4.3";
 diagnostics.frequencyConvention = "baseband frequency offset relative to the reference carrier";

@@ -7,7 +7,7 @@ MATLAB R2026b 实际运行：通过。
 主程序：
 
 ```matlab
-projectRoot = "C:\Users\Administrator\Documents\无线信号传播原理和实践\Group5_UAV_Channel_Model";
+projectRoot = string(pwd);
 addpath(fullfile(projectRoot, "model"));
 results = phase5_2_main(projectRoot);
 ```
